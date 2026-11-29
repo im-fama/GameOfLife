@@ -1,0 +1,4 @@
+# board images can be large
+*.pbm
+__pycache__/
+# bin/*.exe is committed on purpose: the other laptops have no compiler
