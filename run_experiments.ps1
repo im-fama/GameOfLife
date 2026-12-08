@@ -22,7 +22,8 @@ param(
     [int]$Repeats = 3,
     [string]$Exe = "$PSScriptRoot\bin\life_mpi.exe",
     [string]$Out = "$PSScriptRoot\results\results.csv",
-    [switch]$SkipWeak
+    [switch]$SkipWeak,
+    [string]$NetMask = ''                   # e.g. 192.168.18.0/255.255.255.0
 )
 $ErrorActionPreference = 'Stop'
 $msmpiBin = [Environment]::GetEnvironmentVariable('MSMPI_BIN', 'Machine')
@@ -41,7 +42,13 @@ if (-not (Test-Path $Out)) {
 function Get-MpiArgs([int]$P) {
     if ($Hosts.Count -eq 0) { return @('-n', $P) }
     $use = [Math]::Min($P, $Hosts.Count)
-    $a = @('-hosts', $use)
+    # Remote machines don't have this project folder; start in the exe's folder,
+    # which exists at the same path on every machine.
+    $a = @('-wdir', (Split-Path $Exe))
+    # Machines with extra adapters (VirtualBox, WSL) can advertise an address the
+    # others can't reach, and the job hangs. -NetMask pins MPI to the shared LAN.
+    if ($NetMask) { $a += @('-env', 'MPICH_NETMASK', $NetMask) }
+    $a += @('-hosts', $use)
     for ($i = 0; $i -lt $use; $i++) {
         $a += $Hosts[$i]
         $a += [Math]::Floor($P / $use) + [int]($i -lt ($P % $use))

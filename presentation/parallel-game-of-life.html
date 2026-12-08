@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel Game of Life</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* VOICE work: a project presentation for an instructor, clear and exact
+   IDEA a metro map: each process is a coloured line running through its own strip of the board
+   PICTURE the live board, strips tinted by owner, border rows flashing as they are swapped
+   COLOUR white / night #0e1116, line colours red blue amber green (+4 more for 8 procs), black ink
+   TYPE Figtree 800 for titles and figures, Figtree 400/600 for text
+   LAYOUT title across the top, board left with process table right; phone: title, board, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#101114,#eef0f3);--mute:light-dark(#5b6068,#9aa1ab);--line:light-dark(#e3e5e8,#262b33);--panel:light-dark(#f5f6f7,#151a21);--blue:#0a5cff;--red:#e6261f;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,50px)}
+h2{font-size:clamp(26px,3vw,36px);margin-bottom:12px}
+h3{font-size:18px;letter-spacing:0;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--panel)}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding:8px max(5vw,16px);scrollbar-width:none}
+nav a{flex:none;color:var(--mute);text-decoration:none;font-weight:600;font-size:14px;padding:8px 12px;border-radius:999px}
+nav a:hover,nav a:focus-visible{color:var(--ink);background:var(--panel)}
+.lede{color:var(--mute);font-size:17px;margin-top:10px}
+.hero{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px;margin-top:24px;align-items:start}
+.board{position:relative;aspect-ratio:1.08;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.board canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+button,.seg label{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:focus-visible,.seg input:focus-visible+span,input[type=range]:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg label{border:0;border-radius:0;padding:0;display:flex}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;padding:0 14px;min-height:44px}
+.seg input:checked+span{background:var(--ink);color:var(--bg)}
+.lbl{font-size:13px;color:var(--mute);font-weight:600;width:100%;margin-bottom:-2px}
+input[type=range]{width:100%;accent-color:var(--blue);height:32px}
+.check{display:flex;align-items:center;gap:8px;font-weight:600;min-height:44px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--blue)}
+.procs{display:grid;gap:6px;margin-top:6px}
+.prow{display:grid;grid-template-columns:14px 2.4em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.sw{width:14px;height:14px;border-radius:3px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:16px;margin:18px 0}
+.fg b{display:block;font-size:clamp(28px,3.4vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
+.figs.wide{grid-template-columns:repeat(auto-fit,minmax(17em,1fr))}.figs.wide b{white-space:normal}
+.fg span{font-size:14px;color:var(--mute)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.rule{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px}
+.alt .rule{background:var(--bg)}
+.mini{display:grid;grid-template-columns:repeat(3,22px);gap:3px;margin-bottom:10px}
+.mini i{width:22px;height:22px;border-radius:3px;background:var(--line)}
+.mini i.on{background:var(--ink)}
+.mini i.c{outline:2px solid var(--blue);outline-offset:1px}
+.arrow{font-weight:800;color:var(--mute);margin:0 6px}
+.minis{display:flex;align-items:center;flex-wrap:wrap}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:14px Figtree,system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.alt svg text{stroke:var(--panel)}
+svg .ink{fill:var(--ink)}
+.tl{display:grid;gap:8px;margin-top:8px}
+.tlr{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.tlb{display:flex;height:30px;border-radius:6px;overflow:hidden;gap:2px}
+.tlb i{display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden}
+.stack2{display:grid;gap:10px}
+.srow{display:grid;grid-template-columns:3.4em minmax(0,1fr) 4.6em;gap:10px;align-items:center;font-size:14px}
+.sbar{display:flex;height:26px;gap:2px}
+.sbar i{display:block;height:100%}
+.sbar i:first-child{border-radius:4px 0 0 4px}
+.sbar i:last-child{border-radius:0 4px 4px 0}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:8px 0}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{width:12px;height:12px;border-radius:3px;display:inline-block}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--mute)}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:18px}
+.ok{color:var(--green);font-weight:800}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.rules{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.tlr{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a href="#demo">Live demo</a><a href="#rules">The rules</a><a href="#split">How we split it</a><a href="#step">One step</a><a href="#results">One laptop</a><a href="#two">Two laptops</a><a href="#network">When the network pays off</a>
+</div></nav>
+
+<section class="band" id="demo"><div class="wrap">
+  <h1>Game of Life, split into strips across processors</h1>
+  <p class="lede">Each colour is one MPI process. It updates only its own strip, and every step it swaps its top and bottom rows with its neighbours. Press play, change the process count, and watch the border rows travel.</p>
+  <div class="hero">
+    <div class="board" id="boardBox"><canvas id="cv" aria-label="Game of Life board coloured by owning process"></canvas></div>
+    <div>
+      <div class="ctl">
+        <button class="primary" id="play" type="button">Pause</button>
+        <button id="stepBtn" type="button">Step</button>
+        <button id="reset" type="button">New board</button>
+      </div>
+      <div class="ctl">
+        <div class="lbl">Processes</div>
+        <div class="seg" id="pSeg"></div>
+      </div>
+      <div class="ctl">
+        <div class="lbl">Starting pattern</div>
+        <div class="seg" id="patSeg"></div>
+      </div>
+      <div class="ctl">
+        <div class="lbl">Speed <span id="spdV" class="num"></span></div>
+        <input type="range" id="spd" min="1" max="30" value="10" aria-label="Generations per second">
+        <label class="check"><input type="checkbox" id="halo" checked> Show border-row exchange</label>
+      </div>
+      <div class="figs" style="margin:6px 0 10px">
+        <div class="fg"><b id="gen">0</b><span>generation</span></div>
+        <div class="fg"><b id="alive">0</b><span>live cells</span></div>
+      </div>
+      <div class="lbl">Each process: rows owned and live cells</div>
+      <div class="procs" id="procs"></div>
+      <p class="note" style="margin-top:12px" id="ratio"></p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="rules"><div class="wrap">
+  <h2>Two rules, applied to every cell at once</h2>
+  <p>Each cell counts its 8 neighbours. Every cell's next state depends only on the current board, so all cells can be updated at the same time. That's why the problem parallelises well.</p>
+  <div class="rules" id="ruleCards"></div>
+</div></section>
+
+<section class="band" id="split"><div class="wrap two">
+  <div>
+    <h2>Each process gets a strip, plus one borrowed row on each side</h2>
+    <p>The N × N board is cut into P horizontal strips of about N/P rows. To update its top and bottom rows, a process needs the row just past its edge, which belongs to its neighbour. So each strip stores one extra <b>ghost row</b> above and below, refilled every step.</p>
+    <p>The board wraps around like a torus, so process 0's upper neighbour is the last process.</p>
+    <div class="figs">
+      <div class="fg"><b>N² / P</b><span>cells each process computes per step</span></div>
+      <div class="fg"><b>2 rows</b><span>sent and received per step, whatever P is</span></div>
+    </div>
+    <p>As P grows, the computation per process shrinks but the communication doesn't. That trade-off is what the experiments measure.</p>
+  </div>
+  <div class="fig" style="min-height:420px"><svg id="splitSvg" role="img" aria-label="Four strips with ghost rows and arrows showing border rows sent between neighbours"></svg></div>
+</div></section>
+
+<section class="band alt" id="step"><div class="wrap two">
+  <div>
+    <h2>One step: swap border rows, then compute</h2>
+    <p><b>Blocking</b> (<code>MPI_Sendrecv</code>): wait for both ghost rows to arrive, then update the whole strip. Any waiting time is lost.</p>
+    <p><b>Non-blocking</b> (<code>MPI_Isend</code> / <code>MPI_Irecv</code>): start the transfers, update the interior rows that don't need ghost rows while the messages travel, then finish the two border rows. The communication is hidden behind the computation.</p>
+    <p class="note">Both versions produce exactly the same board as the serial program. 65 out of 65 automated checks pass (4 board sizes, 1–8 processes, both modes), plus a full-image comparison. Every run across two laptops gave the same checksum too.</p>
+  </div>
+  <div class="panel">
+    <h3>Time for one step on one process</h3>
+    <div class="key"><span><i style="background:var(--amber)"></i>send / wait</span><span><i style="background:var(--blue)"></i>compute interior</span><span><i style="background:var(--green)"></i>compute border rows</span></div>
+    <div class="tl">
+      <div class="tlr"><b>Blocking</b><div class="tlb"><i style="flex:3;background:var(--amber)">wait for rows</i><i style="flex:9;background:var(--blue)">compute all rows</i><i style="flex:1;background:var(--green)"></i></div></div>
+      <div class="tlr"><b>Non-blocking</b><div class="tlb"><i style="flex:1;background:var(--amber)"></i><i style="flex:9;background:var(--blue)">interior (rows in flight)</i><i style="flex:1;background:var(--green)"></i><i style="flex:2;background:transparent"></i></div></div>
+    </div>
+    <p class="note" style="margin-top:12px">Diagram, not to scale. The saving is the part of the wait that overlaps with interior work.</p>
+  </div>
+</div></section>
+
+<section class="band" id="results"><div class="wrap">
+  <h2>On one laptop, 8 processes run 3.4× faster, and communication grows to 17% of the time</h2>
+  <p>Measured on an Intel i5-1334U (10 cores), 200 generations, median of 3 runs. Speedup is compared with the separate serial program.</p>
+  <div class="figs">
+    <div class="fg"><b>3.42×</b><span>speedup, 4096² board, 8 processes</span></div>
+    <div class="fg"><b>2.35 s → 0.69 s</b><span>serial vs 8 processes</span></div>
+    <div class="fg"><b>0.1% → 17%</b><span>share of time spent communicating</span></div>
+    <div class="fg"><b class="ok">65 / 65</b><span>correctness checks pass</span></div>
+  </div>
+  <div class="ctl"><div class="lbl">Board size</div><div class="seg" id="nSeg"></div></div>
+  <div class="two">
+    <div>
+      <h3>Speedup vs number of processes</h3>
+      <div class="key" id="spKey"></div>
+      <div class="fig"><svg id="spSvg" role="img" aria-label="Speedup chart"></svg></div>
+    </div>
+    <div>
+      <h3>Where the time goes (slowest process, blocking)</h3>
+      <div class="key"><span><i style="background:var(--blue)"></i>compute</span><span><i style="background:var(--amber)"></i>communication</span></div>
+      <div class="stack2" id="stackRows"></div>
+      <p class="note" style="margin-top:14px">On one laptop, sending a row is a memory copy taking microseconds. Most of the orange is <b>waiting</b>: this CPU has 2 fast and 8 slower cores, and all processes share one memory bus, so fast processes wait for slow ones at every exchange.</p>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">All measurements</h3>
+  <div class="scroll"><table id="tbl"></table></div>
+</div></section>
+
+<section class="band alt" id="two"><div class="wrap">
+  <h2>On two laptops over Wi-Fi, the same job ran 8× slower than on one</h2>
+  <p>We ran the same program on two laptops on the same Wi-Fi: ranks 0–3 on laptop A (Intel i5-1235U, where we started the job) and ranks 4–7 on laptop B. Only the two strip borders where the laptops meet cross the network: rank 3 ↔ 4, and rank 7 ↔ 0 because the board wraps around. All other borders stay inside one laptop. 200 generations, median of 3 runs.</p>
+  <div class="figs wide">
+    <div class="fg"><b>1.10 s → 9.11 s</b><span>4096² board, 8 processes: one laptop vs two</span></div>
+    <div class="fg"><b>1.5 → 45 ms</b><span>time per step spent waiting for border rows</span></div>
+    <div class="fg"><b>93%</b><span>of the two-laptop run spent communicating</span></div>
+    <div class="fg"><b class="ok">Identical</b><span>checksum on every two-laptop run</span></div>
+  </div>
+  <div class="ctl" style="gap:16px">
+    <div><div class="lbl" style="margin-bottom:6px">Board size</div><div class="seg" id="tNSeg"></div></div>
+    <div><div class="lbl" style="margin-bottom:6px">Mode</div><div class="seg" id="tMSeg"></div></div>
+  </div>
+  <div class="two">
+    <div class="panel">
+      <h3>Where the time goes: one laptop vs two</h3>
+      <div class="key"><span><i style="background:var(--blue)"></i>compute</span><span><i style="background:var(--amber)"></i>communication</span></div>
+      <div class="stack2" id="twoRows"></div>
+      <p class="note" style="margin-top:14px">Same program, same number of processes. Bars are to scale. With two laptops, the amber communication part takes over.</p>
+    </div>
+    <div class="stack2" style="gap:14px">
+      <div class="rule"><h3>1 · Computation still splits perfectly</h3><p class="note" style="font-size:15px;margin:0">On the 4096² board, the slowest process's compute time halves each time P doubles: 2.6 s → 1.3 s → 0.7 s. The parallel algorithm works. The network is what slows it down.</p></div>
+      <div class="rule"><h3>2 · The cost is waiting, not data volume</h3><p class="note" style="font-size:15px;margin:0">A 1024-cell row and a 4096-cell row cost about the same: 30–65 ms per step either way. That works out to under 200 KB/s, far below what Wi-Fi can carry. So the time goes into per-message delay (latency), not bandwidth. A step's wait is about 10× the 4 ms ping between the laptops.</p></div>
+      <div class="rule"><h3>3 · Non-blocking helps far more over Wi-Fi</h3><p class="note" style="font-size:15px;margin:0">4096², 2 processes: 14.5 s blocking vs 9.1 s non-blocking, 37% faster. On one laptop the two modes are almost equal. Blocking sends the two border rows one after the other and waits for the network twice per step; non-blocking starts both at once and waits once.</p></div>
+      <div class="rule"><h3>4 · The slowest laptop sets the pace</h3><p class="note" style="font-size:15px;margin:0">With one process per laptop, the slowest process took 2.6–2.8 s to compute its half of the board, while laptop A computes half in 1.45 s. Laptop B computes about 1.9× slower, and every step waits for it.</p></div>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">All two-laptop measurements</h3>
+  <div class="scroll"><table id="tbl2"></table></div>
+  <p class="note" style="margin-top:8px">Speedup compares with the serial program timed on laptop A in the same session (1024²: 0.177 s, 4096²: 2.009 s). Below 1× means slower than serial.</p>
+</div></section>
+
+<section class="band" id="network"><div class="wrap two">
+  <div>
+    <h2>When would two laptops pay off? A model fitted to our measurements</h2>
+    <p>Model of one step: <b>compute</b> = c · N² / P, with c = 0.70 ns per cell from the serial run, plus <b>communication</b> = 2 messages × (latency + row size ÷ bandwidth).</p>
+    <p>Before the run we assumed Wi-Fi latency of about 3 ms per message, based on ping. That predicted a 1.4× speedup. The measurement was 0.22×. With <b>about 20 ms per message</b>, roughly 10× the ping time, the model predicts 0.28×, close to what we measured; the rest of the gap is laptop B being slower. The extra delay comes from the full software path: MPI, TCP and the Wi-Fi driver, not just the radio.</p>
+    <div class="ctl"><div class="lbl">Network</div><div class="seg" id="netSeg"></div></div>
+    <div class="ctl"><div class="lbl">Latency per message <span class="num" id="latV"></span></div><input type="range" id="lat" min="0" max="100" value="86" aria-label="Latency"></div>
+    <div class="ctl"><div class="lbl">Board size <span class="num" id="nV"></span></div><input type="range" id="nm" min="0" max="4" value="2" step="1" aria-label="Board size"></div>
+    <div class="figs">
+      <div class="fg"><b id="mSp">–</b><span>predicted speedup, 8 processes</span></div>
+      <div class="fg"><b id="mCs">–</b><span>predicted communication share</span></div>
+      <div class="fg"><b id="mBe">–</b><span>board size where 8 networked processes beat 1 process</span></div>
+    </div>
+    <p class="note">The dots are measured, and the line is the model. The board-size figures above 4096² are predictions we haven't measured. The model treats both laptops as equally fast; in our runs laptop B was slower, which makes real results a little worse.</p>
+  </div>
+  <div>
+    <h3>Speedup: model vs measurement</h3>
+    <div class="key" id="mKey"></div>
+    <div class="fig"><svg id="mSvg" role="img" aria-label="Predicted speedup chart"></svg></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">Parallel Game of Life · C + MS-MPI · strip decomposition with ghost rows · measured results from one laptop and from two laptops over Wi-Fi; the last section adds a model fitted to those measurements.</div></footer>
+
+<script>
+{
+const PC=['#e6261f','#0a5cff','#ffb400','#00a05a','#8b3dff','#00a3b4','#ff4f9a','#8a5a2b'];
+const $=id=>document.getElementById(id);
+const cssv=n=>getComputedStyle(document.body).getPropertyValue(n).trim();
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+
+/* ---------- live simulation ---------- */
+const N=96;
+let P=4,pat='random',grid=new Uint8Array(N*N),nxt=new Uint8Array(N*N),gen=0,playing=true,flash=0,last=0;
+const seg=(el,name,opts,cur,fn)=>{el.innerHTML=opts.map(o=>`<label><input type="radio" name="${name}" value="${o[0]}" ${o[0]==cur?'checked':''}><span>${o[1]}</span></label>`).join('');el.addEventListener('change',e=>fn(e.target.value))};
+const owner=r=>{const b=Math.floor(N/P),x=N%P;const cut=x*(b+1);return r<cut?Math.floor(r/(b+1)):x+Math.floor((r-cut)/b)};
+const range=k=>{const b=Math.floor(N/P),x=N%P;const f=k*b+Math.min(k,x);return [f,f+b+(k<x?1:0)-1]};
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function init(){
+  grid.fill(0);gen=0;
+  if(pat==='random'){for(let i=0;i<N*N;i++)grid[i]=rnd()<.3?1:0}
+  else if(pat==='gliders'){for(let r=0;r<N;r+=12)for(let c=0;c<N;c+=12){[[0,1],[1,2],[2,0],[2,1],[2,2]].forEach(([a,b])=>grid[(r+a)*N+c+b]=1)}}
+  else{const g=[[5,1],[5,2],[6,1],[6,2],[5,11],[6,11],[7,11],[4,12],[8,12],[3,13],[9,13],[3,14],[9,14],[6,15],[4,16],[8,16],[5,17],[6,17],[7,17],[6,18],[3,21],[4,21],[5,21],[3,22],[4,22],[5,22],[2,23],[6,23],[1,25],[2,25],[6,25],[7,25],[3,35],[4,35],[3,36],[4,36]];
+    for(const o of [[4,4],[40,30],[70,8]])g.forEach(([a,b])=>grid[(a+o[0])*N+b+o[1]]=1)}
+  draw();stats();
+}
+function step(){
+  for(let r=0;r<N;r++){const u=((r+N-1)%N)*N,m=r*N,d=((r+1)%N)*N;
+    for(let c=0;c<N;c++){const l=(c+N-1)%N,rr=(c+1)%N;
+      const n=grid[u+l]+grid[u+c]+grid[u+rr]+grid[m+l]+grid[m+rr]+grid[d+l]+grid[d+c]+grid[d+rr];
+      nxt[m+c]=(n===3||(n===2&&grid[m+c]))?1:0}}
+  [grid,nxt]=[nxt,grid];gen++;flash=1;
+}
+const cv=$('cv'),ctx=cv.getContext('2d');
+function draw(){
+  const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;
+  if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const dark=isDark(),gut=Math.max(34,W*.08),cs=Math.min((W-gut-8)/N,(H-8)/N),ox=4,oy=(H-cs*N)/2;
+  ctx.fillStyle=dark?'#0e1116':'#ffffff';ctx.fillRect(0,0,W,H);
+  const showH=$('halo').checked;
+  for(let k=0;k<P;k++){const [a,b]=range(k),col=PC[k];
+    ctx.globalAlpha=dark?.16:.10;ctx.fillStyle=col;ctx.fillRect(ox,oy+a*cs,cs*N,cs*(b-a+1));
+    if(showH){ctx.globalAlpha=(dark?.25:.2)+.45*flash;ctx.fillRect(ox,oy+a*cs,cs*N,cs);ctx.fillRect(ox,oy+b*cs,cs*N,cs)}
+    ctx.globalAlpha=1;
+    for(let r=a;r<=b;r++)for(let c=0;c<N;c++)if(grid[r*N+c]){ctx.fillStyle=col;ctx.fillRect(ox+c*cs+.5,oy+r*cs+.5,Math.max(1,cs-1),Math.max(1,cs-1))}
+  }
+  ctx.strokeStyle=dark?'#eef0f3':'#101114';ctx.lineWidth=1.5;
+  for(let k=1;k<P;k++){const y=oy+range(k)[0]*cs;ctx.beginPath();ctx.moveTo(ox,y);ctx.lineTo(ox+cs*N,y);ctx.stroke()}
+  if(showH){const x=ox+cs*N+gut/2;ctx.lineWidth=2;
+    for(let k=0;k<P;k++){const y=oy+range(k)[0]*cs,lift=6*flash;
+      const up=PC[k],dn=PC[(k-1+P)%P];
+      ctx.globalAlpha=.35+.65*flash;
+      ctx.strokeStyle=up;ctx.fillStyle=up;ctx.beginPath();ctx.moveTo(x-6,y+10-lift);ctx.lineTo(x-6,y-8-lift);ctx.stroke();ctx.beginPath();ctx.moveTo(x-10,y-4-lift);ctx.lineTo(x-6,y-10-lift);ctx.lineTo(x-2,y-4-lift);ctx.fill();
+      ctx.strokeStyle=dn;ctx.fillStyle=dn;ctx.beginPath();ctx.moveTo(x+6,y-10+lift);ctx.lineTo(x+6,y+8+lift);ctx.stroke();ctx.beginPath();ctx.moveTo(x+2,y+4+lift);ctx.lineTo(x+6,y+10+lift);ctx.lineTo(x+10,y+4+lift);ctx.fill();
+    }ctx.globalAlpha=1}
+}
+function stats(){
+  $('gen').textContent=gen;let tot=0;const per=[];
+  for(let k=0;k<P;k++){const [a,b]=range(k);let s=0;for(let i=a*N;i<(b+1)*N;i++)s+=grid[i];per.push([a,b,s]);tot+=s}
+  $('alive').textContent=tot.toLocaleString();
+  const mx=Math.max(1,...per.map(p=>p[2]));
+  $('procs').innerHTML=per.map((p,k)=>`<div class="prow"><i class="sw" style="background:${PC[k]}"></i><span>P${k}</span><div class="bar"><i style="width:${p[2]/mx*100}%;background:${PC[k]}"></i></div><span class="num">rows ${p[0]}–${p[1]} · ${p[2]}</span></div>`).join('');
+  const rows=N/P;
+  $('ratio').textContent=P===1?`One process: it computes all ${N*N} cells and only swaps rows with itself (the board wraps).`:`Per step each process computes about ${Math.round(N*N/P).toLocaleString()} cells but sends ${2*N} cells (2 rows). Communication per computation: ${(2/rows*100).toFixed(0)}%, and it grows as P grows.`;
+}
+seg($('pSeg'),'p',[[1,'1'],[2,'2'],[4,'4'],[8,'8']],P,v=>{P=+v;draw();stats()});
+seg($('patSeg'),'pat',[['random','Random'],['gliders','Gliders'],['guns','Glider guns']],pat,v=>{pat=v;init()});
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};
+$('stepBtn').onclick=()=>{playing=false;$('play').textContent='Play';step();draw();stats()};
+$('reset').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;init()};
+$('halo').onchange=draw;
+const spdV=()=>$('spdV').textContent=`${$('spd').value} generations / s`;$('spd').oninput=spdV;spdV();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduce){playing=false;$('play').textContent='Play'}
+function loop(t){
+  if(playing&&t-last>1000/ +$('spd').value){last=t;step();stats()}
+  flash=Math.max(0,flash-.08);draw();requestAnimationFrame(loop)
+}
+const roB=new ResizeObserver(draw);roB.observe(cv);
+init();requestAnimationFrame(loop);
+
+/* ---------- rule cards ---------- */
+const mini=(cells,center)=>`<div class="mini">${cells.map((v,i)=>`<i class="${v?'on':''} ${i===4&&center?'c':''}"></i>`).join('')}</div>`;
+const R=[
+ ['Survives','A live cell with 2 or 3 live neighbours stays alive.',[1,0,0,0,1,0,0,0,1],[1,0,0,0,1,0,0,0,1]],
+ ['Dies','With fewer than 2 (loneliness) or more than 3 (overcrowding) live neighbours, it dies.',[1,1,0,1,1,1,0,1,0],[1,1,0,1,0,1,0,1,0]],
+ ['Is born','A dead cell with exactly 3 live neighbours becomes alive.',[1,0,1,0,0,0,0,1,0],[1,0,1,0,1,0,0,1,0]]];
+$('ruleCards').innerHTML=R.map(r=>`<div class="rule"><div class="minis">${mini(r[2],1)}<span class="arrow">→</span>${mini(r[3],1)}</div><h3>${r[0]}</h3><p class="note" style="font-size:15px;margin:0">${r[1]}</p></div>`).join('');
+
+/* ---------- split diagram ---------- */
+const sS=$('splitSvg');
+function drawSplit(){
+  const W=sS.clientWidth,H=sS.clientHeight,k=4,gx=W<480?40:70,bw=W-gx-110,top=16,h=(H-top*2)/k,gh=Math.min(14,h*.16);
+  let s='';
+  for(let i=0;i<k;i++){const y=top+i*h;
+    s+=`<rect x="${gx}" y="${y+gh}" width="${bw}" height="${h-gh*2-6}" rx="4" fill="${PC[i]}" fill-opacity=".16" stroke="${PC[i]}" stroke-width="2"/>`;
+    s+=`<rect x="${gx}" y="${y}" width="${bw}" height="${gh-2}" rx="2" fill="${PC[(i-1+k)%k]}" fill-opacity=".55"/>`;
+    s+=`<rect x="${gx}" y="${y+h-gh-4}" width="${bw}" height="${gh-2}" rx="2" fill="${PC[(i+1)%k]}" fill-opacity=".55"/>`;
+    s+=`<text x="${gx+12}" y="${y+h/2+5}" class="ink" style="font-weight:800">P${i}</text><text x="${gx+46}" y="${y+h/2+5}">N/P real rows</text>`;
+    s+=`<text x="${gx-8}" y="${y+gh-3}" text-anchor="end">ghost</text>`;
+  }
+  const ax=gx+bw+24;
+  for(let i=0;i<k;i++){const yb=top+(i+1)*h-gh-4,ya=top+((i+1)%k)*h;
+    if(i<k-1){s+=`<path d="M${ax} ${yb-4} C ${ax+40} ${yb-4}, ${ax+40} ${ya+gh+8}, ${ax} ${ya+gh+8}" fill="none" stroke="${PC[i]}" stroke-width="2.5"/><path d="M${ax+6} ${ya+gh+3} L${ax} ${ya+gh+8} L${ax+6} ${ya+gh+13}" fill="none" stroke="${PC[i]}" stroke-width="2.5"/>`;
+      s+=`<path d="M${ax+50} ${ya+gh+18} C ${ax+86} ${ya+gh+18}, ${ax+86} ${yb-16}, ${ax+50} ${yb-16}" fill="none" stroke="${PC[i+1]}" stroke-width="2.5"/><path d="M${ax+56} ${yb-21} L${ax+50} ${yb-16} L${ax+56} ${yb-11}" fill="none" stroke="${PC[i+1]}" stroke-width="2.5"/>`}
+  }
+  sS.innerHTML=s;
+}
+const roS=new ResizeObserver(drawSplit);roS.observe(sS);
+
+/* ---------- measured data ---------- */
+const SER={1024:0.1681,4096:2.3461};
+const D={ /* N: {mode: [[P,total,compute,comm]]} */
+ 1024:{b:[[1,.1888,.1868,.0008],[2,.1026,.0949,.0109],[4,.0643,.0605,.0199],[8,.0428,.0347,.0129]],
+       n:[[1,.1932,.1908,.0009],[2,.1062,.1053,.0008],[4,.0743,.0734,.0184],[8,.0442,.0361,.0144]]},
+ 4096:{b:[[1,2.6387,2.6241,.0014],[2,1.4096,1.3925,.0540],[4,1.0449,.9410,.1679],[8,.6852,.5754,.1291]],
+       n:[[1,2.3813,2.3678,.0016],[2,1.4060,1.3707,.0309],[4,1.0556,.9381,.1387],[8,.6655,.6113,.0842]]}};
+let NS=4096;
+
+function lineChart(svg,series,o){
+  const W=svg.clientWidth,H=svg.clientHeight,m={l:44,r:W<520?60:96,t:14,b:44};
+  const xs=o.xs,lx=v=>m.l+(Math.log2(v)-Math.log2(xs[0]))/(Math.log2(xs[xs.length-1])-Math.log2(xs[0]))*(W-m.l-m.r);
+  const ly=v=>H-m.b-v/o.ymax*(H-m.t-m.b);
+  let s='';const step=o.ymax>10?4:o.ymax>5?2:o.ymax>2?1:.5;
+  for(let v=0;v<=o.ymax;v+=step)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${ly(v)}" y2="${ly(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${ly(v)+5}" text-anchor="end">${v}</text>`;
+  xs.forEach(v=>s+=`<text x="${lx(v)}" y="${H-m.b+22}" text-anchor="middle">${v}</text>`);
+  s+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" text-anchor="middle">processes</text>`;
+  if(o.ideal){const e=Math.min(xs[xs.length-1],o.ymax);s+=`<line x1="${lx(1)}" y1="${ly(1)}" x2="${lx(e)}" y2="${ly(e)}" stroke="var(--mute)" stroke-dasharray="5 5"/><text x="${lx(e)+6}" y="${ly(e)+5}">ideal</text>`}
+  const ends=[];
+  series.forEach(se=>{const pts=se.pts.map(p=>[lx(p[0]),ly(Math.min(p[1],o.ymax))]);
+    if(!se.dots)s+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${se.color}" stroke-width="2.5"/>`;
+    pts.forEach((p,i)=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="${se.dots?5:4}" fill="${se.color}" stroke="var(--bg)" stroke-width="2"><title>${se.name}: P=${se.pts[i][0]}, ${se.pts[i][1].toFixed(2)}×</title></circle>`);
+    const l=pts[pts.length-1];ends.push({y:l[1],x:l[0],t:`${se.pts[se.pts.length-1][1].toFixed(2)}×`,c:se.color});
+  });
+  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
+  ends.forEach(e=>s+=`<text x="${e.x+10}" y="${e.y+5}" class="ink" style="font-weight:600">${e.t}</text>`);
+  svg.innerHTML=s;
+}
+const spSvg=$('spSvg');
+function drawResults(){
+  const d=D[NS],ser=SER[NS];
+  const S=[{name:'blocking',color:'#0a5cff',pts:d.b.map(r=>[r[0],ser/r[1]])},{name:'non-blocking',color:'#ffb400',pts:d.n.map(r=>[r[0],ser/r[1]])}];
+  $('spKey').innerHTML=S.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join('')+'<span><i style="background:transparent;border-top:2px dashed var(--mute);height:0;width:16px"></i>ideal</span>';
+  lineChart(spSvg,S,{xs:[1,2,4,8],ymax:8,ideal:true});
+  const mx=Math.max(ser,...d.b.map(r=>r[2]+r[3]));
+  $('stackRows').innerHTML=[['serial',ser,0],...d.b.map(r=>[`P = ${r[0]}`,r[2],r[3]])].map(r=>`<div class="srow"><span>${r[0]}</span><div class="sbar"><i style="width:${r[1]/mx*100}%;background:var(--blue)" title="compute ${r[1].toFixed(3)} s"></i>${r[2]?`<i style="width:${r[2]/mx*100}%;background:var(--amber)" title="communication ${r[2].toFixed(3)} s"></i>`:''}</div><span class="num" style="text-align:right">${(r[1]+r[2]).toFixed(2)} s</span></div>`).join('');
+  const rows=[];
+  [1024,4096].forEach(n=>[['b','blocking'],['n','non-blocking']].forEach(([k,nm])=>D[n][k].forEach(r=>rows.push([n,nm,r[0],r[1],SER[n]/r[1],SER[n]/r[1]/r[0]*100,r[3]/r[1]*100]))));
+  $('tbl').innerHTML='<tr><th>Board</th><th>Mode</th><th>P</th><th>Time (s)</th><th>Speedup</th><th>Efficiency</th><th>Comm (max)</th></tr>'+rows.map(r=>`<tr${r[0]===NS?'':' style="opacity:.55"'}><td>${r[0]}²</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3].toFixed(3)}</td><td>${r[4].toFixed(2)}×</td><td>${r[5].toFixed(0)}%</td><td>${r[6].toFixed(1)}%</td></tr>`).join('');
+}
+seg($('nSeg'),'n',[[1024,'1024 × 1024'],[4096,'4096 × 4096']],NS,v=>{NS=+v;drawResults()});
+const roR=new ResizeObserver(drawResults);roR.observe(spSvg);
+
+/* ---------- two laptops over Wi-Fi (measured) ----------
+   Medians of 3 runs, 200 generations. [P, total, compute, comm] in seconds.
+   ONE = laptop A alone (results/thislaptop.csv); TWO = laptops A+B (results/laptops2.csv). */
+const ONE={1024:{b:[[2,.090,.081,.010],[4,.052,.049,.011],[8,.045,.036,.022]],
+                 n:[[2,.075,.072,.003],[4,.056,.051,.007],[8,.049,.038,.023]]},
+           4096:{b:[[2,1.520,1.455,.089],[4,1.396,1.127,.298],[8,1.081,.860,.300]],
+                 n:[[2,1.504,1.435,.092],[4,1.221,1.093,.216],[8,1.104,.894,.316]]}};
+const TWO={1024:{b:[[2,9.974,.197,9.797],[4,7.890,.102,7.812],[8,8.837,.052,8.796]],
+                 n:[[2,5.678,.197,5.511],[4,6.241,.099,6.167],[8,5.854,.050,5.815]]},
+           4096:{b:[[2,14.510,2.760,12.291],[4,13.943,1.403,12.763],[8,10.778,.702,10.179]],
+                 n:[[2,9.102,2.614,6.820],[4,11.069,1.337,9.867],[8,9.110,.709,8.473]]}};
+const SER2={1024:.177,4096:2.009};   /* serial on laptop A, same session */
+let TN=4096,TM='n';
+function drawTwo(){
+  const o=ONE[TN][TM],t=TWO[TN][TM],mx=Math.max(...t.map(r=>r[2]+r[3]));
+  const bar=(lab,r,strong)=>`<div class="srow" style="grid-template-columns:6.4em minmax(0,1fr) 4.6em"><span${strong?' style="font-weight:600"':''}>${lab}</span><div class="sbar"><i style="width:max(2px,${r[2]/mx*100}%);background:var(--blue)" title="compute ${r[2].toFixed(3)} s"></i><i style="width:max(2px,${r[3]/mx*100}%);background:var(--amber)" title="communication ${r[3].toFixed(3)} s"></i></div><span class="num" style="text-align:right">${r[1]<1?r[1].toFixed(3):r[1].toFixed(2)} s</span></div>`;
+  $('twoRows').innerHTML=o.map((r,i)=>`<div style="display:grid;gap:4px;margin-bottom:6px"><b style="font-size:14px">P = ${r[0]}</b>${bar('1 laptop',r)}${bar('2 laptops',t[i],1)}</div>`).join('');
+  const rows=[];
+  [1024,4096].forEach(n=>[['b','blocking'],['n','non-blocking']].forEach(([k,nm])=>TWO[n][k].forEach((r,i)=>rows.push([n,nm,r[0],ONE[n][k][i][1],r[1],SER2[n]/r[1],r[3]/r[1]*100,r[3]/200*1000]))));
+  $('tbl2').innerHTML='<tr><th>Board</th><th>Mode</th><th>P</th><th>1 laptop (s)</th><th>2 laptops (s)</th><th>Speedup vs serial</th><th>Comm share</th><th>Wait per step</th></tr>'+rows.map(r=>`<tr${r[0]===TN?'':' style="opacity:.55"'}><td>${r[0]}²</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3].toFixed(3)}</td><td>${r[4].toFixed(2)}</td><td>${r[5].toFixed(r[5]<.1?3:2)}×</td><td>${r[6].toFixed(0)}%</td><td>${r[7].toFixed(0)} ms</td></tr>`).join('');
+}
+seg($('tNSeg'),'tn',[[1024,'1024 × 1024'],[4096,'4096 × 4096']],TN,v=>{TN=+v;drawTwo()});
+seg($('tMSeg'),'tm',[['b','Blocking'],['n','Non-blocking']],TM,v=>{TM=v;drawTwo()});
+drawTwo();
+
+/* ---------- network model ---------- */
+const C=2.3461/(200*4096*4096);   /* s per cell, from the serial run */
+const NETS={laptop:['One laptop',0.005,5000],eth:['Ethernet',0.2,100],ping:['Wi-Fi, from ping',2,8],wifi:['Wi-Fi, measured',21,8]};  /* ms, MB/s */
+let bwMBs=8;const Ns=[1024,2048,4096,8192,16384];
+const latMs=()=>0.001*Math.pow(10,$('lat').value/100*5);    /* 0.001 .. 100 ms */
+const setLat=ms=>$('lat').value=Math.round(Math.log10(ms/0.001)/5*100);
+const mSvg=$('mSvg');
+function model(){
+  const L=latMs()/1000,Nn=Ns[+$('nm').value],xs=[1,2,4,8,16];
+  $('latV').textContent=L*1000<0.1?`${(L*1e6).toFixed(0)} µs`:`${(L*1000).toFixed(L*1000<1?2:1)} ms`;
+  $('nV').textContent=`${Nn} × ${Nn}`;
+  const t1=C*Nn*Nn,comm=p=>p===1?0:2*(L+(Nn+2)/(bwMBs*1e6));
+  const sp=p=>t1/(t1/p+comm(p));
+  const S=[{name:'model',color:'#e6261f',pts:xs.map(p=>[p,sp(p)])}];
+  if(Nn===4096)S.push({name:'measured, one laptop',color:isDark()?'#eef0f3':'#101114',dots:true,pts:D[4096].b.map(r=>[r[0],SER[4096]/r[1]])});
+  if(TWO[Nn])S.push({name:'measured, two laptops',color:'#0a5cff',dots:true,pts:TWO[Nn].n.map(r=>[r[0],SER2[Nn]/r[1]])});
+  $('mKey').innerHTML=`<span><i style="background:#e6261f"></i>model, ${Nn}²</span>`+(Nn===4096?`<span><i style="background:var(--ink);border-radius:50%"></i>measured, one laptop</span>`:'')+(TWO[Nn]?`<span><i style="background:#0a5cff;border-radius:50%"></i>measured, two laptops (non-blocking)</span>`:'')+'<span><i style="background:transparent;border-top:2px dashed var(--mute);height:0;width:16px"></i>ideal</span>';
+  const top=Math.max(...S.flatMap(s=>s.pts.map(p=>p[1])));
+  lineChart(mSvg,S,{xs,ymax:Math.min(16,Math.max(2,Math.ceil(top))),ideal:true});
+  $('mSp').textContent=`${sp(8).toFixed(2)}×`;
+  const c8=comm(8);$('mCs').textContent=`${(c8/(t1/8+c8)*100).toFixed(0)}%`;
+  /* break-even: C·N²·(1 − 1/8) = comm(8), solved by iteration (row size depends on N) */
+  let nb=1024;for(let i=0;i<6;i++)nb=Math.sqrt(2*(L+(nb+2)/(bwMBs*1e6))/(C*7/8));
+  $('mBe').textContent=nb<64?'any size':`≈ ${(Math.round(nb/100)*100).toLocaleString()}²`;
+}
+seg($('netSeg'),'net',Object.entries(NETS).map(([k,v])=>[k,v[0]]),'wifi',v=>{setLat(NETS[v][1]);bwMBs=NETS[v][2];model()});
+setLat(21);
+$('lat').oninput=model;$('nm').oninput=model;
+const roM=new ResizeObserver(model);roM.observe(mSvg);
+
+/* keyboard: left/right arrows jump between sections, like slides */
+const secs=[...document.querySelectorAll('section')];
+addEventListener('keydown',e=>{if(e.target.closest('input,button,textarea'))return;
+  if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft'&&e.key!=='PageDown'&&e.key!=='PageUp')return;
+  const y=scrollY+80;let i=secs.findIndex(s=>s.offsetTop>y-2);if(i<0)i=secs.length;
+  const cur=Math.max(0,i-1),to=(e.key==='ArrowRight'||e.key==='PageDown')?Math.min(secs.length-1,cur+1):Math.max(0,cur-1);
+  e.preventDefault();secs[to].scrollIntoView({behavior:reduce?'auto':'smooth'})});
+}
+</script>
+</body>
+</html>
