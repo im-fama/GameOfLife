@@ -25,7 +25,9 @@ param(
     [switch]$SkipWeak
 )
 $ErrorActionPreference = 'Stop'
-$mpiexec = Join-Path ([Environment]::GetEnvironmentVariable('MSMPI_BIN', 'Machine') ?? 'C:\Program Files\Microsoft MPI\Bin\') 'mpiexec.exe'
+$msmpiBin = [Environment]::GetEnvironmentVariable('MSMPI_BIN', 'Machine')
+if (-not $msmpiBin) { $msmpiBin = 'C:\Program Files\Microsoft MPI\Bin\' }
+$mpiexec = Join-Path $msmpiBin 'mpiexec.exe'
 $serial = "$PSScriptRoot\bin\life_serial.exe"
 
 New-Item -ItemType Directory -Force (Split-Path $Out) | Out-Null

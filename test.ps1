@@ -5,7 +5,9 @@ param([int]$MaxProcs = 8)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-$mpiexec = Join-Path ([Environment]::GetEnvironmentVariable('MSMPI_BIN', 'Machine') ?? 'C:\Program Files\Microsoft MPI\Bin\') 'mpiexec.exe'
+$msmpiBin = [Environment]::GetEnvironmentVariable('MSMPI_BIN', 'Machine')
+if (-not $msmpiBin) { $msmpiBin = 'C:\Program Files\Microsoft MPI\Bin\' }
+$mpiexec = Join-Path $msmpiBin 'mpiexec.exe'
 $fail = 0
 
 function Get-Result($line) { $f = $line.Split(','); return "$($f[10]),$($f[11])" }  # alive,checksum
