@@ -103,7 +103,7 @@ footer{color:var(--mute);font-size:14px}
 </head>
 <body>
 <nav><div class="wrap">
-  <a href="#demo">Live demo</a><a href="#rules">The rules</a><a href="#split">How we split it</a><a href="#step">One step</a><a href="#results">One laptop</a><a href="#two">Two laptops</a><a href="#weak">Weak scaling</a><a href="#network">When the network pays off</a>
+  <a href="#demo">Live demo</a><a href="#rules">What is it?</a><a href="#split">How we split it</a><a href="#step">One step</a><a href="#results">One laptop</a><a href="#two">Two laptops</a><a href="#network">When it pays off</a>
 </div></nav>
 
 <section class="band" id="demo"><div class="wrap">
@@ -142,9 +142,15 @@ footer{color:var(--mute);font-size:14px}
 </div></section>
 
 <section class="band alt" id="rules"><div class="wrap">
-  <h2>Two rules, applied to every cell at once</h2>
-  <p>Each cell counts its 8 neighbours. Every cell's next state depends only on the current board, so all cells can be updated at the same time. That's why the problem parallelises well.</p>
+  <h2>What is the Game of Life? A grid of cells and two rules</h2>
+  <p>Every square is a cell that's alive or dead. Each step, every cell counts its 8 neighbours and follows two rules. From just that, patterns appear that move, grow and die, like the gliders in the demo above.</p>
   <div class="rules" id="ruleCards"></div>
+  <h3 style="margin-top:28px">What we wanted to find out</h3>
+  <p>Each cell only depends on the previous step, so all cells can be updated at the same time. That makes it a natural problem to split across processors with MPI.</p>
+  <div class="two">
+    <div class="rule"><h3>1 · How much faster does it get?</h3><p class="note" style="font-size:15px;margin:0">Speedup = time on one process ÷ time on P processes. We measured it for 1, 2, 4 and 8 processes, on one laptop and on two.</p></div>
+    <div class="rule"><h3>2 · How much time does communication cost?</h3><p class="note" style="font-size:15px;margin:0">The processes have to swap rows every step. We timed computing and communicating separately to see how much time goes to talking instead of working.</p></div>
+  </div>
 </div></section>
 
 <section class="band" id="split"><div class="wrap two">
@@ -227,7 +233,7 @@ footer{color:var(--mute);font-size:14px}
       <p class="note" style="margin-top:14px">Same program, same number of processes. Bars are to scale. With two laptops, the amber communication part takes over.</p>
     </div>
     <div class="stack2" style="gap:14px">
-      <div class="rule"><h3>1 · Computation still splits perfectly</h3><p class="note" style="font-size:15px;margin:0">On the 4096² board, the slowest process's compute time halves each time P doubles: 2.6 s → 1.3 s → 0.7 s. The parallel algorithm works. The network is what slows it down.</p></div>
+      <div class="rule"><h3>1 · Computation still splits perfectly</h3><p class="note" style="font-size:15px;margin:0">On the 4096² board, the slowest process's compute time halves each time P doubles: 2.6 s → 1.3 s → 0.7 s (non-blocking; blocking 2.8 → 1.4 → 0.7 s). The parallel algorithm works. The network is what slows it down.</p></div>
       <div class="rule"><h3>2 · The cost is waiting, not data volume</h3><p class="note" style="font-size:15px;margin:0">A 1024-cell row and a 4096-cell row cost about the same: 30–65 ms per step either way. That works out to under 200 KB/s, far below what Wi-Fi can carry. So the time goes into per-message delay (latency), not bandwidth. A step's wait is about 10× the 4 ms ping between the laptops.</p></div>
       <div class="rule"><h3>3 · Non-blocking helps far more over Wi-Fi</h3><p class="note" style="font-size:15px;margin:0">4096², 2 processes: 14.5 s blocking vs 9.1 s non-blocking, 37% faster. On one laptop the two modes are almost equal. Blocking sends the two border rows one after the other and waits for the network twice per step; non-blocking starts both at once and waits once.</p></div>
       <div class="rule"><h3>4 · The slowest laptop sets the pace</h3><p class="note" style="font-size:15px;margin:0">With one process per laptop, the slowest process took 2.6–2.8 s to compute its half of the board, while laptop A computes half in 1.45 s. Laptop B computes about 1.9× slower, and every step waits for it.</p></div>
@@ -238,21 +244,7 @@ footer{color:var(--mute);font-size:14px}
   <p class="note" style="margin-top:8px">Speedup compares with the serial program timed on laptop A in the same session (1024²: 0.177 s, 4096²: 2.009 s). Below 1× means slower than serial.</p>
 </div></section>
 
-<section class="band" id="weak"><div class="wrap">
-  <h2>Weak scaling: give each process the same amount of work</h2>
-  <p>Strong scaling keeps the board fixed and adds processes. Weak scaling grows the board with the process count, so every process always gets about 1024 × 1024 cells: 1024² for 1 process, 1448² for 2, 2048² for 4 and 2896² for 8. If parallelism were free, the run time would stay flat, which is 100% weak efficiency.</p>
-  <div class="figs wide">
-    <div class="fg"><b>40–43%</b><span>weak efficiency at 8 processes, one laptop (original laptop)</span></div>
-    <div class="fg"><b>28–33%</b><span>weak efficiency at 8 processes, laptop A</span></div>
-    <div class="fg"><b>≈ 1%</b><span>weak efficiency on two laptops over Wi-Fi</span></div>
-  </div>
-  <div class="two">
-    <div class="rule"><h3>One laptop: the processes compete for the hardware</h3><p class="note" style="font-size:15px;margin:0">Each process does the same work at P = 8 as at P = 1, yet its <b>compute</b> time roughly doubles: 0.15 s → 0.31 s on the original laptop, and 0.17 s → 0.36–0.45 s on laptop A. Communication isn't the main cause here. Eight processes share one memory bus and the CPU's 8 slower efficiency cores, so each one runs slower than a process running alone.</p></div>
-    <div class="rule"><h3>Two laptops: the network wait swamps everything</h3><p class="note" style="font-size:15px;margin:0">Compute stayed steady at about 0.36–0.38 s, set by the slower laptop B. Communication jumped from under 1 ms to 7–17 s. The run went from 0.12 s on one process to 7.7–17 s on 2–8 processes, so weak efficiency fell to about 1%. Non-blocking was again clearly faster: 11.7 s vs 17.3 s at P = 8.</p></div>
-  </div>
-</div></section>
-
-<section class="band alt" id="network"><div class="wrap two">
+<section class="band" id="network"><div class="wrap two">
   <div>
     <h2>When would two laptops pay off? A model fitted to our measurements</h2>
     <p>Model of one step: <b>compute</b> = c · N² / P, with c = 0.70 ns per cell from the serial run, plus <b>communication</b> = 2 messages × (latency + row size ÷ bandwidth).</p>
@@ -265,6 +257,7 @@ footer{color:var(--mute);font-size:14px}
       <div class="fg"><b id="mCs">–</b><span>predicted communication share</span></div>
       <div class="fg"><b id="mBe">–</b><span>board size where 8 networked processes beat 1 process</span></div>
     </div>
+    <div class="rule" style="margin-bottom:12px"><h3>Why bigger boards help</h3><p class="note" style="font-size:15px;margin:0">Double the board's width and there's <b>4×</b> as much computing per step. But each process still sends only <b>2 rows</b>, and each message still waits the same network delay. So a bigger board gives every message more work to make it worth the wait. Drag the board-size slider to see the predicted speedup climb.</p></div>
     <p class="note">The dots are measured, and the line is the model. The board-size figures above 4096² are predictions we haven't measured. The model treats both laptops as equally fast; in our runs laptop B was slower, which makes real results a little worse.</p>
   </div>
   <div>
@@ -274,7 +267,7 @@ footer{color:var(--mute);font-size:14px}
   </div>
 </div></section>
 
-<footer class="band"><div class="wrap">Parallel Game of Life · C + MS-MPI · strip decomposition with ghost rows · measured results from two single laptops and from two laptops together over Wi-Fi; the model section is fitted to those measurements.</div></footer>
+<footer class="band alt"><div class="wrap">Parallel Game of Life · C + MS-MPI · strip decomposition with ghost rows · measured results from two single laptops and from two laptops together over Wi-Fi; the model section is fitted to those measurements.</div></footer>
 
 <script>
 {

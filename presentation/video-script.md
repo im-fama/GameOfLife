@@ -8,7 +8,7 @@ Before recording: open `presentation/parallel-game-of-life.html` in a browser, f
 
 ## 1. What is the Game of Life? (45 s)
 
-**SCREEN:** The animation at the top of the page, then the "Two rules" section.
+**SCREEN:** The animation at the top of the page, then the "What is the Game of Life?" section with the three rule cards.
 
 **SAY:**
 "So, our project is Conway's Game of Life. If you haven't seen it before, it's basically a big grid, and every square is a cell that's either alive or dead.
@@ -19,7 +19,7 @@ That's it, just two rules. But you get these really interesting patterns, like t
 
 ## 2. What did we want to find out? (30 s)
 
-**SCREEN:** Stay on the animation.
+**SCREEN:** Scroll down to "What we wanted to find out" and point at the two question cards.
 
 **SAY:**
 "Now, the nice thing about the Game of Life is that every cell only depends on the previous step. So in theory you can update all of them at the same time. That makes it a perfect problem to split across multiple processors.
@@ -59,13 +59,13 @@ And on a single laptop, sending a row is just copying memory, which takes micros
 
 And honestly, it got a lot slower. The same 4096 board with 8 processes took about 9 seconds, compared to 1.1 seconds on one laptop. So roughly 8 times slower, and 93% of that time was spent communicating.
 
-The interesting part is that the computing itself still split perfectly. The slowest process's compute time went from 2.8 to 1.4 to 0.7 seconds as we doubled the processes. So the algorithm is fine. It's the network that's slowing everything down. Each step, the processes were waiting somewhere between 30 and 65 milliseconds just for their ghost rows to arrive.
+The interesting part is that the computing itself still split perfectly. The slowest process's compute time went from 2.6 to 1.3 to 0.7 seconds as we doubled the processes. So the algorithm is fine. It's the network that's slowing everything down. Each step, the processes were waiting somewhere between 30 and 65 milliseconds just for their ghost rows to arrive.
 
 This is also where the non-blocking version really helped. With 2 processes, it was 37% faster than the blocking one: 9.1 seconds instead of 14.5. On one laptop, the two versions were almost the same, because there was hardly any waiting to hide."
 
 ## 6. So when would two laptops actually pay off? (1 min)
 
-**SCREEN:** "When the network pays off" section. Click "Wi-Fi, from ping", then "Wi-Fi, measured". Then slowly drag the board-size slider up to 16384.
+**SCREEN:** "When would two laptops pay off?" section. Click "Wi-Fi, from ping", then "Wi-Fi, measured". Then slowly drag the board-size slider up to 16384.
 
 **SAY:**
 "So the obvious question is: is using two laptops ever worth it? We built a simple model to figure that out.
