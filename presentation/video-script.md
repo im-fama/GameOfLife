@@ -1,6 +1,6 @@
 # Video script: Parallel Game of Life with MPI
 
-About 10 minutes. **SCREEN** lines say what to show; **SAY** lines are what to say. Split the parts between team members however you like.
+About 9 minutes. **SCREEN** lines say what to show; **SAY** lines are what to say. Split the parts between team members however you like.
 
 No live runs: everything shown is the presentation page and the results we already measured.
 
@@ -66,20 +66,18 @@ On the 4096 by 4096 board, about 16.7 million cells, the serial program takes ab
 
 The bar chart shows why. Blue is computation and amber is communication. Computation shrinks as we add processes, but the amber part grows from almost nothing to about 17% of the time. On one laptop, sending a row is just a memory copy that takes microseconds, so most of that amber is actually waiting. This CPU has 2 fast cores and 8 slower ones, and all processes share one memory bus. So the fast processes wait for the slow ones at every exchange."
 
-## 7. How the two-laptop run worked (1 min 15 s)
+## 7. How the two-laptop run worked (45 s)
 
-**SCREEN:** "Two-laptop setup" section. Point at the three steps and the command, then at the problem cards.
+**SCREEN:** "Two laptops" section, before pointing at the charts.
 
 **SAY:**
 "Next we ran the exact same program on two laptops connected over Wi-Fi. The code didn't change at all. Microsoft MPI started the processes on the second laptop through its helper service, smpd, and any border row between the two laptops travelled over the network instead of through memory.
 
-With 8 processes, ranks 0 to 3 ran on the first laptop and ranks 4 to 7 on the second. Neighbouring strips sit on the same machine, so only two borders cross the network: between rank 3 and rank 4, and between rank 7 and rank 0, because the board wraps around.
-
-Getting this working took some debugging, and we hit three problems. First, 'Access is denied': the laptops used different Windows accounts, so we created the same local account on both. Second, 'failed to set work directory': mpiexec tried to start the remote processes in a folder that only exists on the first laptop, so we pointed it at C:\gol\bin, which exists on both. Third, the processes started and then hung forever. The first laptop also has VirtualBox and WSL network adapters, and MPI told the second laptop to connect to one of those addresses. Setting MPICH_NETMASK limits MPI to the Wi-Fi network, and then it worked. And the output confirmed it: 2 hosts, and the same checksum as the serial program."
+With 8 processes, ranks 0 to 3 ran on the first laptop and ranks 4 to 7 on the second. Neighbouring strips sit on the same machine, so only two borders cross the network: between rank 3 and rank 4, and between rank 7 and rank 0, because the board wraps around."
 
 ## 8. Two-laptop findings (1 min 30 s)
 
-**SCREEN:** Scroll down to the "Two laptops" section. Point at the bar chart, then at each of the four finding cards.
+**SCREEN:** "Two laptops" section. Point at the bar chart, then at each of the four finding cards.
 
 **SAY:**
 "Over Wi-Fi, the 4096 board with 8 processes took about 9 seconds, instead of 1.1 seconds on one laptop. That's about 8 times slower, and 93% of the time was spent communicating. We found four things.
@@ -94,14 +92,14 @@ Getting this working took some debugging, and we hit three problems. First, 'Acc
 
 ## 9. Weak scaling (1 min)
 
-**SCREEN:** "Weak scaling" section. Point at the three big numbers, then the graph.
+**SCREEN:** "Weak scaling" section. Point at the three big numbers, then the two cards.
 
 **SAY:**
 "So far we kept the board fixed and added processes. That's called strong scaling. We also tested weak scaling: we grow the board with the number of processes, so each process always gets about a million cells. If parallelism were free, the run time would stay flat.
 
 On one laptop, weak efficiency at 8 processes was 28 to 43%. Interestingly, communication isn't the main reason. Each process does the same work, but its compute time roughly doubles, because eight processes share one memory bus and the CPU's slower efficiency cores.
 
-On two laptops, compute stayed steady, but communication jumped from under a millisecond to between 7 and 17 seconds, so weak efficiency fell to about 1%. You can see it on the graph: the two-laptop lines shoot up on the left and drop to the bottom on the right."
+On two laptops, compute stayed steady, but communication jumped from under a millisecond to between 7 and 17 seconds, so weak efficiency fell to about 1%."
 
 ## 10. When would the network pay off? (45 s)
 
@@ -112,16 +110,7 @@ On two laptops, compute stayed steady, but communication jumped from under a mil
 
 The model also tells us when two laptops would pay off. Each process needs much more computation for every message it sends. The model predicts that above roughly 8,300 by 8,300 cells, 8 networked processes beat a single process. We haven't measured that: it's a prediction from our data."
 
-## 11. All results in one view (45 s)
-
-**SCREEN:** "Graphs" section. Click the speedup graph to enlarge it, close it, then point at the communication-share graph and the breakdown graph.
-
-**SAY:**
-"Finally, here are all our measurements together: the original laptop, our laptop alone, and both laptops over Wi-Fi.
-
-In the speedup graph, both single laptops climb steadily, while the two-laptop lines drop below 1 as soon as the job spans both machines. The communication-share graph shows why: on one laptop communication grows slowly to between 11 and 39%, but over Wi-Fi it jumps straight to over 70%. And in the breakdown, the blue compute part shrinks in every setup, but on two laptops the orange communication part dominates."
-
-## 12. Conclusion (30 s)
+## 11. Conclusion (30 s)
 
 **SCREEN:** Footer, or back to the animation at the top.
 
