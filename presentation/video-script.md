@@ -1,118 +1,86 @@
 # Video script: Parallel Game of Life with MPI
 
-About 9 minutes. **SCREEN** lines say what to show; **SAY** lines are what to say. Split the parts between team members however you like.
+About 6 minutes. **SCREEN** says what to show; **SAY** is roughly what to say. Don't read it word for word: use it as a guide and say it in your own way. Split the parts between team members however you like.
 
-No live runs: everything shown is the presentation page and the results we already measured.
-
-Before recording:
-- Open `presentation/parallel-game-of-life.html` in a browser, full screen. The left and right arrow keys move between sections.
-- Close other apps and notifications.
+Before recording: open `presentation/parallel-game-of-life.html` in a browser, full screen. The left and right arrow keys move between sections.
 
 ---
 
-## 1. Introduction (30 s)
+## 1. What is the Game of Life? (45 s)
 
-**SCREEN:** Title section, with the board playing at 4 processes.
-
-**SAY:**
-"Our project is Conway's Game of Life, parallelised with MPI. We wrote it in C and ran it on one laptop and then on two laptops connected over Wi-Fi. We wanted to answer two questions: how much faster does it get when we split the work, and what does communication between processes cost?"
-
-## 2. The rules (30 s)
-
-**SCREEN:** "Two rules" section.
+**SCREEN:** The animation at the top of the page, then the "Two rules" section.
 
 **SAY:**
-"The board is a grid of cells that are alive or dead. Each generation, every cell looks at its 8 neighbours. A live cell with 2 or 3 live neighbours survives, otherwise it dies. A dead cell with exactly 3 live neighbours is born. The board wraps around at the edges, like a torus.
+"So, our project is Conway's Game of Life. If you haven't seen it before, it's basically a big grid, and every square is a cell that's either alive or dead.
 
-The important point for parallel computing: every cell's next state depends only on the current board. So all cells can be updated at the same time, which makes the problem a good fit for parallelism."
+Every step, each cell looks at its 8 neighbours and follows two rules. If it's alive and has 2 or 3 live neighbours, it survives. Any fewer and it dies of loneliness, any more and it dies of overcrowding. And if a dead cell has exactly 3 live neighbours, it comes to life.
 
-## 3. How we split the board (1 min)
+That's it, just two rules. But you get these really interesting patterns, like these little gliders that actually walk across the board on their own."
 
-**SCREEN:** The live demo at the top of the page. Switch between 1, 2, 4 and 8 processes. Then show the "How we split it" diagram.
+## 2. What did we want to find out? (30 s)
 
-**SAY:**
-"This animation is a visualisation of how our program divides the work. We split the board into horizontal strips, one per MPI process. Each colour here is one process, and it only updates its own strip.
-
-But a cell on the edge of a strip needs neighbours from the next strip, which belong to another process. So each process keeps one extra row above and below its strip, called a ghost row. Every step, each process sends its top row to the process above and its bottom row to the process below. You can see the arrows flash at each exchange.
-
-This gives the trade-off we measure. With P processes, each one computes about N² over P cells. But it always sends exactly 2 rows per step, however many processes there are. So as P grows, computation per process shrinks and communication stays the same."
-
-## 4. One step: blocking vs non-blocking (45 s)
-
-**SCREEN:** "One step" section.
+**SCREEN:** Stay on the animation.
 
 **SAY:**
-"We wrote two versions of the exchange. The blocking version uses MPI_Sendrecv: it waits until both ghost rows have arrived, then computes the whole strip.
+"Now, the nice thing about the Game of Life is that every cell only depends on the previous step. So in theory you can update all of them at the same time. That makes it a perfect problem to split across multiple processors.
 
-The non-blocking version uses MPI_Isend and MPI_Irecv. It starts the transfers, then computes the interior rows, which don't need ghost rows, while the messages travel. Then it waits and finishes the two border rows. This hides communication behind computation."
+So we wanted to answer two questions. First, how much faster does it actually get when we add more processors? And second, how much time do we lose because those processors have to talk to each other?"
 
-## 5. How we know the results are correct (30 s)
+## 3. How we split the work (1 min 15 s)
 
-**SCREEN:** Stay on "One step", pointing at the correctness note.
-
-**SAY:**
-"Before measuring speed, we checked correctness. Every run prints the number of live cells and a checksum of the final board. Our test script compared the parallel version with the serial program in 65 cases: 4 board sizes, 1 to 8 processes and both modes, plus one full image comparison. All of them matched exactly.
-
-The same holds for every experiment we ran, including all the two-laptop runs: for each board size, every run produced the same checksum. So the parallel program computes exactly the same board, whether it runs on one process, eight processes, or two machines."
-
-## 6. One-laptop results (1 min 15 s)
-
-**SCREEN:** "One laptop" section. Switch between the 1024 and 4096 boards.
+**SCREEN:** The animation, switching between 1, 2, 4 and 8 processes. Then the "How we split it" diagram, then the "One step" section.
 
 **SAY:**
-"These are our measurements on one laptop: 200 generations, each configuration run 3 times, and we use the median. Speedup means serial time divided by parallel time.
+"We wrote it in C with MPI. The idea is pretty simple: we cut the board into horizontal strips and give one strip to each process. Every colour you see here is a different process, and it only ever updates its own strip.
 
-On the 4096 by 4096 board, about 16.7 million cells, the serial program takes about 2.3 seconds. With 8 processes it takes 0.69 seconds, a 3.4× speedup. That's a real gain, but not the ideal 8×.
+But here's the catch. A cell right at the edge of a strip needs to know about its neighbours in the next strip, and that strip belongs to someone else. So each process keeps one extra row above and below its strip. We call these ghost rows. Every single step, each process sends its top row to the process above, sends its bottom row to the process below, and gets theirs back to fill its ghost rows. You can see those rows flashing as they get swapped.
 
-The bar chart shows why. Blue is computation and amber is communication. Computation shrinks as we add processes, but the amber part grows from almost nothing to about 17% of the time. On one laptop, sending a row is just a memory copy that takes microseconds, so most of that amber is actually waiting. This CPU has 2 fast cores and 8 slower ones, and all processes share one memory bus. So the fast processes wait for the slow ones at every exchange."
+We did this two ways. The first uses MPI_Sendrecv, which is blocking: the process waits until both ghost rows have arrived, and only then computes. The second uses MPI_Isend and MPI_Irecv, which are non-blocking. It starts sending, gets on with computing the middle of its strip, which doesn't need the ghost rows anyway, and only finishes the edges once the rows arrive. So it's doing useful work instead of just sitting there waiting.
 
-## 7. How the two-laptop run worked (45 s)
+And one important thing: we checked that the parallel version gives exactly the same board as the single-processor version. We compared the number of live cells and a checksum of the whole board in 65 different tests, and they matched every time."
 
-**SCREEN:** "Two laptops" section, before pointing at the charts.
+## 4. Results on one laptop (1 min)
 
-**SAY:**
-"Next we ran the exact same program on two laptops connected over Wi-Fi. The code didn't change at all. Microsoft MPI started the processes on the second laptop through its helper service, smpd, and any border row between the two laptops travelled over the network instead of through memory.
-
-With 8 processes, ranks 0 to 3 ran on the first laptop and ranks 4 to 7 on the second. Neighbouring strips sit on the same machine, so only two borders cross the network: between rank 3 and rank 4, and between rank 7 and rank 0, because the board wraps around."
-
-## 8. Two-laptop findings (1 min 30 s)
-
-**SCREEN:** "Two laptops" section. Point at the bar chart, then at each of the four finding cards.
+**SCREEN:** "One laptop" section. Point at the speedup chart, then the bar chart.
 
 **SAY:**
-"Over Wi-Fi, the 4096 board with 8 processes took about 9 seconds, instead of 1.1 seconds on one laptop. That's about 8 times slower, and 93% of the time was spent communicating. We found four things.
+"Okay, so the results. First, everything on one laptop. On our biggest board, 4096 by 4096, that's about 16.7 million cells, the normal version took about 2.3 seconds. With 8 processes it took 0.69 seconds. So about 3.4 times faster, which is a pretty good result.
 
-**One:** the computation still splits perfectly. The slowest process's compute time halves every time we double the processes: 2.8, 1.4, 0.7 seconds. The algorithm works. The network is what slows it down.
+But why not 8 times faster, if we have 8 processes? This bar chart explains it. Blue is the time spent computing, and the amber part is communication. As we add processes, communication grows from basically nothing to about 17% of the time.
 
-**Two:** the cost is waiting, not data volume. Each step waits 30 to 65 milliseconds for border rows, whether a row is 1,000 or 4,000 cells. That's far less data than Wi-Fi can carry, so the time goes into the delay per message, called latency. That delay is about 10 times the ping time between the laptops, because every message passes through MPI, TCP and the Wi-Fi driver.
+And on a single laptop, sending a row is just copying memory, which takes microseconds. So most of that amber is actually waiting. Our laptop has only 2 fast cores and 8 slower ones, and they all share the same memory. So at every row swap, the fast processes end up waiting for the slow ones."
 
-**Three:** non-blocking mode helps much more over Wi-Fi. With 2 processes it was 37% faster than blocking: 9.1 seconds instead of 14.5. On one laptop the two modes were almost equal. Blocking sends the two border rows one after the other and waits for the network twice per step. Non-blocking starts both at once and waits once.
+## 5. Results on two laptops (1 min)
 
-**Four:** the slowest laptop sets the pace. The second laptop computed about 1.9 times slower than ours, and every step has to wait for it."
-
-## 9. Weak scaling (1 min)
-
-**SCREEN:** "Weak scaling" section. Point at the three big numbers, then the two cards.
+**SCREEN:** "Two laptops" section. Point at the bar chart.
 
 **SAY:**
-"So far we kept the board fixed and added processes. That's called strong scaling. We also tested weak scaling: we grow the board with the number of processes, so each process always gets about a million cells. If parallelism were free, the run time would stay flat.
+"Then we tried the real thing: the exact same program running on two laptops connected over Wi-Fi. We didn't change the code at all. MPI just started 4 processes on each laptop, and the rows between the two laptops now had to go over the network.
 
-On one laptop, weak efficiency at 8 processes was 28 to 43%. Interestingly, communication isn't the main reason. Each process does the same work, but its compute time roughly doubles, because eight processes share one memory bus and the CPU's slower efficiency cores.
+And honestly, it got a lot slower. The same 4096 board with 8 processes took about 9 seconds, compared to 1.1 seconds on one laptop. So roughly 8 times slower, and 93% of that time was spent communicating.
 
-On two laptops, compute stayed steady, but communication jumped from under a millisecond to between 7 and 17 seconds, so weak efficiency fell to about 1%."
+The interesting part is that the computing itself still split perfectly. The slowest process's compute time went from 2.8 to 1.4 to 0.7 seconds as we doubled the processes. So the algorithm is fine. It's the network that's slowing everything down. Each step, the processes were waiting somewhere between 30 and 65 milliseconds just for their ghost rows to arrive.
 
-## 10. When would the network pay off? (45 s)
+This is also where the non-blocking version really helped. With 2 processes, it was 37% faster than the blocking one: 9.1 seconds instead of 14.5. On one laptop, the two versions were almost the same, because there was hardly any waiting to hide."
 
-**SCREEN:** "When the network pays off" section. Click "Wi-Fi, from ping", then "Wi-Fi, measured". Then drag the board-size slider up to 16384.
+## 6. So when would two laptops actually pay off? (1 min)
 
-**SAY:**
-"Before the run, we modelled the network using the ping time, about 3 milliseconds. That predicted a speedup of 1.4×. Reality was 0.22×. When we set the model to the latency we actually measured, about 20 ms per message, it predicts 0.28×, close to our measurement. The rest of the gap is the second laptop being slower.
-
-The model also tells us when two laptops would pay off. Each process needs much more computation for every message it sends. The model predicts that above roughly 8,300 by 8,300 cells, 8 networked processes beat a single process. We haven't measured that: it's a prediction from our data."
-
-## 11. Conclusion (30 s)
-
-**SCREEN:** Footer, or back to the animation at the top.
+**SCREEN:** "When the network pays off" section. Click "Wi-Fi, from ping", then "Wi-Fi, measured". Then slowly drag the board-size slider up to 16384.
 
 **SAY:**
-"To sum up: strip decomposition with ghost rows parallelises Game of Life correctly, with identical results on one or two machines. On one laptop we got up to 3.4× speedup. Across two laptops over Wi-Fi, communication latency dominated and made it about 8 times slower. Overlapping communication with computation helped noticeably. Parallel speedup depends not only on splitting the work, but on keeping enough computation per message to hide the cost of communication. Thank you."
+"So the obvious question is: is using two laptops ever worth it? We built a simple model to figure that out.
+
+Before the experiment, we guessed the network delay from the ping time between the laptops, which was about 3 milliseconds per message. With that, the model predicted a 1.4 times speedup. But the real result was 0.22, so a lot slower. When we looked at what we actually measured, each message was taking about 20 milliseconds, around 10 times the ping. That's because a message doesn't just cross the Wi-Fi. It goes through MPI, TCP and the Wi-Fi driver on both sides. With 20 milliseconds plugged in, the model predicts 0.28, which is pretty close to what we got. The rest of the gap is the second laptop being a bit slower than ours.
+
+Now here's the useful part. Watch what happens as we make the board bigger. If you double the width of the board, there's 4 times as much computing to do, but each process still only sends 2 rows per step, and the network delay stays the same. So the bigger the board, the more work there is to make each message worth it.
+
+According to the model, once the board is bigger than about 8,300 by 8,300 cells, 8 processes on two laptops would actually beat a single process. We haven't measured that ourselves, so it's a prediction, but it's based on our real measurements."
+
+## 7. Wrapping up (30 s)
+
+**SCREEN:** Back to the animation at the top.
+
+**SAY:**
+"So to wrap up: splitting the Game of Life into strips with ghost rows works, and it gives exactly the right answer, whether it's on one process, eight processes, or two laptops. On one laptop we got about 3.4 times faster. Over Wi-Fi, the communication cost was bigger than the time we saved, at least for the board sizes we tried.
+
+So the big lesson for us was this: parallel computing only pays off when each processor has enough work to make up for the cost of talking to the others. Thanks for watching!"
